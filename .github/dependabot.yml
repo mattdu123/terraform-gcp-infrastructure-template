@@ -1,0 +1,28 @@
+# c.f. https://docs.github.com/en/code-security/dependabot/dependabot-version-updates/configuration-options-for-the-dependabot.yml-file
+version: 2
+
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    cooldown:
+      default-days: 7
+    schedule:
+      interval: weekly
+      # day: "sunday"
+      # time: "0:00"
+      # timezone: Asia/Tokyo
+
+  - package-ecosystem: terraform
+    directory: /
+    cooldown:
+      default-days: 7
+    schedule:
+      interval: weekly
+      # day: "sunday"
+      # time: "0:00"
+      # timezone: Asia/Tokyo
+    groups:
+      google-providers:
+        patterns:
+          - "hashicorp/google"
+          - "hashicorp/google-beta"
