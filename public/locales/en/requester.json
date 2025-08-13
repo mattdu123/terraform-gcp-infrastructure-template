@@ -1,0 +1,22 @@
+{
+  "requesterTitle": "Requester",
+  "requesterTabDescription": "Manage your requester account and settings.",
+  "hireTalent": "Hire Talent",
+  "jobPostings": "Job Postings and Proposals",
+  "pendingOffers": "Pending Offers",
+  "searchforTalent": "Search for Talent",
+  "talentYouHired": "Talent You'v Hired",
+  "talentYouSaved": "Talent You'v Saved",
+  "manageWork": "Manage Work",
+  "yourContracts": "Your Contracts",
+  "timesheets": "Timesheets",
+  "timebyfreelancer": "Time by Freelancer",
+  "workdiary": "Work Diaries",
+  "customExport": "Custom Export",
+  "reports": "Reports",
+  "weeklyFinancialSummary": "Weekly Financial Summary",
+  "transactionHistory": "Transaction History",
+  "spendingByActivity": "Spending by Activity",
+  "messages": "Messages",
+  "profile": "Profile"
+}

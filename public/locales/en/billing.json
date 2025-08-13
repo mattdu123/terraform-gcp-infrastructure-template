@@ -1,0 +1,15 @@
+{
+  "billing": "Billing",
+  "plans": "Plans",
+  "subscription": "Subscription",
+  "paymentMethods": "Payment Methods",
+  "invoices": "Invoices",
+  "usage": "Usage",
+  "currentPlan": "Current Plan",
+  "upgrade": "Upgrade",
+  "downgrade": "Downgrade",
+  "cancelSubscription": "Cancel Subscription",
+  "paymentHistory": "Payment History",
+  "billingAddress": "Billing Address",
+  "taxInformation": "Tax Information"
+}
