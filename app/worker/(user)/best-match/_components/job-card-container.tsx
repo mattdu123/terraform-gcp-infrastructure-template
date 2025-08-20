@@ -4,8 +4,9 @@ import { SearchIcon } from 'lucide-react';
 import { JobCards } from './job-cards';
 import { useEffect, useState } from 'react';
 import useProjects from '@/lib/hooks/use-projects';
+import { User } from '@/lib/types/user';
 
-export function JobCardContainer() {
+export function JobCardContainer({ user }: { user: User }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
   const { isFetching, projects, fetchProjects } = useProjects();
@@ -36,7 +37,7 @@ export function JobCardContainer() {
           onChange={(e) => setSearchQuery(e.target.value)}
         />
       </div>
-      <JobCards projects={projects} isFetching={isFetching} />
+      <JobCards projects={projects} isFetching={isFetching} user={user} />
     </div>
   );
 }

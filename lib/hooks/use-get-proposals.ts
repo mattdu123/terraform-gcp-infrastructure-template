@@ -10,7 +10,6 @@ const useGetProposals = (id: string) => {
     try {
       const response = await projectService.getProposals(id);
       setProposals(response);
-      console.log(response);
     } catch (error) {
       console.error('Error fetching proposals:', error);
     } finally {

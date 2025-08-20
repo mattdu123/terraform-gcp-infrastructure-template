@@ -42,6 +42,8 @@ async function RequesterHomeLayout({ children }: React.PropsWithChildren) {
       firstName: user.firstName,
       lastName: user.lastName,
       country: user.country,
+      identityVerificationStatus: user.identityVerificationStatus,
+      inquiryId: user.inquiryId,
       pictureUrl: user.pictureUrl,
       createdAt: user.createdAt,
       updatedAt: user.updatedAt,

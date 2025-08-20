@@ -22,8 +22,7 @@ import {
   AlertTitle,
   AlertDescription,
 } from '@/components/ui/shadcn/alert';
-import { apiClient } from '@/lib/api/client';
-
+import useProjects from '@/lib/hooks/use-projects';
 const exampleTitles = [
   'Build responsive WordPress site with booking/payment functionality',
   'AR experience needed for virtual product demos (ARCore)',
@@ -57,6 +56,8 @@ export function JobPostContainer() {
     message: string;
   } | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const { createProject } = useProjects();
 
   // Validation functions for each step
   const isStepValid = (currentStep: number): boolean => {
@@ -103,24 +104,19 @@ export function JobPostContainer() {
     setAlert(null);
 
     try {
-      const response = await apiClient.post('projects/create', {
+      const response = await createProject({
         title,
         description,
         requiredSkills: skills,
-        scope,
-        level,
-        budgetType,
+        scope: scope as 'SMALL' | 'MEDIUM' | 'LARGE',
+        level: level as 'Entry' | 'Intermediate' | 'Expert',
+        budgetType: budgetType as 'HOURLY' | 'FIXED',
         hourlyFrom: hourlyFrom ? Number(hourlyFrom) : undefined,
         hourlyTo: hourlyTo ? Number(hourlyTo) : undefined,
         budget: fixedPrice ? Number(fixedPrice) : undefined,
       });
 
-      if (response.status !== 201 && response.status !== 200) {
-        throw new Error('Failed to post job');
-      }
-
-      const data = response.data;
-      console.log('Job posted successfully:', data);
+      console.log('Job posted successfully:', response);
 
       // Show success alert
       setAlert({

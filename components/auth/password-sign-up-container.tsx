@@ -76,7 +76,7 @@ export function EmailPasswordSignUpContainer({
         if (data?.user?.role === 'WORKER') {
           router.push('/worker/create-profile');
         } else if (data?.user?.role === 'REQUESTER') {
-          router.push('/requester/dashboard');
+          router.push('/requester/create-profile');
         }
 
         if (onSignUp) {

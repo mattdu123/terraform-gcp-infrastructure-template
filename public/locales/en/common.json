@@ -64,6 +64,14 @@
   "updatePasswordCardDescription": "Update your password to keep your account secure.",
   "multiFactorAuth": "Multi-Factor Authentication",
   "multiFactorAuthDescription": "Set up Multi-Factor Authentication method to further secure your account",
+  "accountIdentityVerification": "Identity Verification",
+  "accountIdentityVerificationDescription": "Verify your identity by taking part in the verification process",
+  "accountIdentitySuccessTitle": "Identity Verification Successful",
+  "accountIdentitySuccessMessage": "Your account has been verified successfully",
+  "accountIdentityInProgressTitle": "Identity Verification In Progress",
+  "accountIdentityInProgressMessage": "Your account verification is in progress",
+  "verifyIdentityButtonText": "Start Verification",
+  "pleaseWaitText": "Please wait...",
   "dangerZone": "Danger Zone",
   "dangerZoneDescription": "Some actions cannot be undone. Please be careful.",
   "updateProfileSuccess": "Profile successfully updated",
@@ -118,5 +126,7 @@
   "profilePictureSubheading": "Choose a photo to upload as your profile picture.",
   "updateProfileSubmitLabel": "Update Profile",
   "emailAddress": "Email Address",
-  "password": "Password"
+  "password": "Password",
+  "noData": "No data",
+  "noNotifications": "No notifications"
 }

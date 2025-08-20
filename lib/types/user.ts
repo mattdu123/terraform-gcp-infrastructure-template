@@ -1,3 +1,5 @@
+import { IdentityVerificationStatus } from '../enums';
+
 export interface User {
   id: string;
   email: string;
@@ -5,6 +7,8 @@ export interface User {
   lastName: string;
   role: string;
   country: string;
+  identityVerificationStatus: IdentityVerificationStatus;
+  inquiryId: string;
   isOnline?: boolean;
   avatar?: string;
   pictureUrl?: string;

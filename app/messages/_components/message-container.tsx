@@ -17,23 +17,30 @@ import {
 import { ChatRoom, Message, TypingUser } from '../_types/chat.types';
 import {
   formatMessageTime,
-  getRoomDisplayName,
   getRoomOnlineStatus,
   validateMessage,
   sanitizeMessage,
   shouldGroupMessages,
+  getRoomChatHeader,
 } from '../_utils/chat.utils';
 import { Button } from '@/components/ui/shadcn/button';
 import { Textarea } from '@/components/ui/shadcn/textarea';
 import { useRouter } from 'next/navigation';
 import { useRoomSelection } from '../_context/room-selection-context';
 
-export function MessageContainer({ roomId }: { roomId: string }) {
-  const { activeUserId: userId, activeRoom } = useRoomSelection();
+export function MessageContainer({
+  roomId,
+  userId,
+}: {
+  roomId: string;
+  userId: string;
+}) {
+  const { activeRoom, setActiveRoom } = useRoomSelection();
   const [messages, setMessages] = useState<Message[]>([]);
   const [typingUsers, setTypingUsers] = useState<TypingUser[]>([]);
   const [isLoadingMessages, setIsLoadingMessages] = useState(false);
   const [newMessage, setNewMessage] = useState('');
+  const [availableRooms, setAvailableRooms] = useState<ChatRoom[]>([]);
   const router = useRouter();
 
   // Refs
@@ -42,8 +49,19 @@ export function MessageContainer({ roomId }: { roomId: string }) {
   const messageInputRef = useRef<HTMLTextAreaElement>(null);
 
   // Socket hooks
-  const { isConnected } = useChatSocket();
+  const { isConnected, socket } = useChatSocket();
   const { emit } = useSocketEmit();
+
+  // Debug socket connection
+  useEffect(() => {
+    console.log('MessageContainer: Socket connection status:', {
+      isConnected,
+      socketExists: !!socket,
+      socketConnected: socket?.connected,
+      roomId,
+      userId,
+    });
+  }, [isConnected, socket, roomId, userId]);
 
   // Auto-scroll to bottom
   const scrollToBottom = useCallback(() => {
@@ -52,35 +70,49 @@ export function MessageContainer({ roomId }: { roomId: string }) {
 
   // Initialize room when activeRoomId changes
   useEffect(() => {
-    if (roomId && userId) {
-      console.log({ roomId, userId });
+    if (roomId && userId && isConnected) {
       emit('join-room', { roomId, userId });
       emit('get-room-messages', { roomId });
 
       // Mark messages as read
       emit('mark-messages-read', { roomId, userId });
     }
-  }, [roomId, userId]);
+  }, [roomId, userId, isConnected]);
 
   // Socket event listeners
   useSocketEvent<ChatRoom[]>(
     'rooms-list',
     (roomsList) => {
+      setAvailableRooms(roomsList);
+
+      // If we don't have an activeRoom but we have a roomId, try to find it
+      if (!activeRoom && roomId) {
+        const room = roomsList.find((r) => r.id === roomId);
+        if (room) {
+          setActiveRoom(room);
+        }
+      }
+
       if (roomId) {
         const room = roomsList.find((r) => r.id === roomId);
         if (room) {
+          setActiveRoom(room);
           router.push(`/messages?roomId=${roomId}`);
+          console.log('MessageContainer: activeRoom:', activeRoom);
         }
       }
     },
-    [roomId]
+    [roomId, router, activeRoom, setActiveRoom]
   );
 
   useSocketEvent<Message[]>(
     'room-messages',
     (roomMessages) => {
+      console.log('room-messages event received:', roomMessages);
+
       // Handle empty array case - if we get an empty array, it's still valid for the current room
       if (roomMessages.length === 0) {
+        console.log('Setting empty messages array for room:', roomId);
         setMessages([]);
         setIsLoadingMessages(false);
         return;
@@ -88,13 +120,13 @@ export function MessageContainer({ roomId }: { roomId: string }) {
 
       // If we have messages, check if they belong to the current room
       if (roomMessages.length > 0 && roomMessages[0].roomId === roomId) {
-        setMessages(roomMessages);
         console.log(
           'Set messages for room:',
           roomMessages[0].roomId,
           'Messages count:',
           roomMessages.length
         );
+        setMessages(roomMessages);
         setIsLoadingMessages(false);
         scrollToBottom();
       } else if (roomMessages.length > 0) {
@@ -106,18 +138,27 @@ export function MessageContainer({ roomId }: { roomId: string }) {
         );
       }
     },
-    [roomId]
+    [roomId, scrollToBottom]
   );
 
   useSocketEvent<Message>(
     'new-message',
     (message) => {
+      console.log('new-message event received:', message);
       if (message.roomId === roomId) {
+        console.log('Adding message to current room:', message);
         setMessages((prev) => [...prev, message]);
         scrollToBottom();
+      } else {
+        console.log(
+          'Message for different room:',
+          message.roomId,
+          'Current room:',
+          roomId
+        );
       }
     },
-    [roomId]
+    [roomId, scrollToBottom]
   );
 
   useSocketEvent<{ messageId: string; status: Message['status'] }>(
@@ -146,27 +187,37 @@ export function MessageContainer({ roomId }: { roomId: string }) {
         }, 3000);
       }
     },
-    [roomId]
+    [roomId, userId]
   );
 
   useSocketEvent<{ userId: string; roomId: string }>(
     'user-stopped-typing',
-    ({ userId: stoppedUserId, roomId }) => {
-      if (roomId === roomId) {
+    ({ userId: stoppedUserId, roomId: stoppedRoomId }) => {
+      if (stoppedRoomId === roomId) {
         setTypingUsers((prev) =>
           prev.filter((u) => u.userId !== stoppedUserId)
         );
       }
-    }
+    },
+    [roomId]
   );
 
   // Handle message sending
   const handleSendMessage = useCallback(() => {
-    if (!roomId || !userId) return;
+    if (!roomId || !userId) {
+      console.log('handleSendMessage: Missing roomId or userId', {
+        roomId,
+        userId,
+      });
+      return;
+    }
 
     const validation = validateMessage(newMessage);
     if (!validation.isValid) {
-      console.warn(validation.error);
+      console.warn(
+        'handleSendMessage: Message validation failed',
+        validation.error
+      );
       return;
     }
 
@@ -178,6 +229,7 @@ export function MessageContainer({ roomId }: { roomId: string }) {
       timestamp: new Date().toISOString(),
     };
 
+    console.log('handleSendMessage: Sending message', messageData);
     emit('send-message', messageData);
     setNewMessage('');
     messageInputRef.current?.focus();
@@ -217,6 +269,9 @@ export function MessageContainer({ roomId }: { roomId: string }) {
     isGrouped: shouldGroupMessages(message, messages[index - 1] || null),
   }));
 
+  // Get the current room data - either from activeRoom or from availableRooms
+  const currentRoom =
+    activeRoom || availableRooms.find((room) => room.id === roomId);
   if (!roomId) {
     return (
       <div className="flex-1 flex items-center justify-center bg-gray-50">
@@ -242,43 +297,34 @@ export function MessageContainer({ roomId }: { roomId: string }) {
         <div className="flex items-center gap-3">
           <div className="flex-1">
             <h1 className="text-xl font-semibold text-gray-900">
-              {activeRoom && userId
-                ? getRoomDisplayName(activeRoom, userId)
+              {currentRoom && userId
+                ? getRoomChatHeader(currentRoom, userId)
                 : 'Loading...'}
             </h1>
             <p className="text-sm text-gray-600">
-              {activeRoom?.name ||
-                (activeRoom && userId
-                  ? getRoomOnlineStatus(activeRoom, userId)
+              {currentRoom?.name ||
+                (currentRoom && userId
+                  ? getRoomOnlineStatus(currentRoom, userId)
                   : 'Loading...')}
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-2">
-          <Button
-            className="p-2 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-lg"
-            title="Video call"
-          >
+          <Button variant="ghost" title="Video call">
             <Video size={20} />
           </Button>
-          <Button
-            className="p-2 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-lg"
-            title="Voice call"
-          >
+          <Button variant="ghost" title="Voice call">
             <Phone size={20} />
           </Button>
-          <Button
-            className="p-2 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-lg"
-            title="More options"
-          >
+          <Button variant="ghost" title="More options">
             <MoreHorizontal size={20} />
           </Button>
         </div>
       </div>
 
       {/* Messages Area */}
-      <div className="flex-1 overflow-y-auto p-4 space-y-1">
+      <div className="flex-1 overflow-y-auto p-4 space-y-1 scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-gray-100 hover:scrollbar-thumb-gray-400">
         {isLoadingMessages ? (
           <div className="flex justify-center py-8">
             <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500"></div>
@@ -313,7 +359,7 @@ export function MessageContainer({ roomId }: { roomId: string }) {
                   {showAvatar ? (
                     <div className="w-8 h-8 bg-gray-300 rounded-full flex items-center justify-center flex-shrink-0">
                       <span className="text-xs text-gray-600 font-medium">
-                        {activeRoom?.participants
+                        {currentRoom?.participants
                           .find((p) => p.id === message.senderId)
                           ?.firstName?.charAt(0) || '?'}
                       </span>

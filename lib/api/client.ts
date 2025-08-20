@@ -35,6 +35,8 @@ export const createApiClient = (): AxiosInstance => {
     },
     (error) => {
       console.error('API Error:', {
+        message: error.message,
+        code: error.code,
         status: error.response?.status,
         statusText: error.response?.statusText,
         data: error.response?.data,

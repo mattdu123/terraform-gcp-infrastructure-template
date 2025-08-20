@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Project } from '../services/project-service';
+import { CreateProject, Project } from '../services/project-service';
 import { projectService } from '../services/project-service';
 import {
   FixedPriceFormData,
@@ -18,6 +18,25 @@ const useProjects = () => {
   const [projectById, setProjectById] = useState<Project | null>(null);
   const [workersNotInvitedByRequester, setWorkersNotInvitedByRequester] =
     useState<TotalWorkers | null>(null);
+  const [createdProject, setCreatedProject] = useState<CreateProject | null>(
+    null
+  );
+  const [isCreatingProject, setIsCreatingProject] = useState(false);
+
+  const createProject = async (data: CreateProject) => {
+    setIsCreatingProject(true);
+    try {
+      const response = await projectService.createProject(data);
+      setCreatedProject(response);
+      return response;
+    } catch (error) {
+      console.error(error);
+      throw error;
+    } finally {
+      setIsCreatingProject(false);
+    }
+  };
+
   const fetchProjects = async (searchQuery: string) => {
     setIsFetching(true);
 
@@ -89,6 +108,9 @@ const useProjects = () => {
     getWorkersNotInvitedByRequester,
     workersNotInvitedByRequester,
     isWorkerFetching,
+    createProject,
+    isCreatingProject,
+    createdProject,
   };
 };
 

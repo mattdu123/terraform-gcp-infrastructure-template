@@ -18,6 +18,7 @@ import {
 } from '@/components/ui/shadcn/tabs';
 import { Project } from '@/lib/services/project-service';
 import { JobDetailModal } from './job-detail-modal';
+import { User } from '@/lib/types/user';
 
 function JobCard({
   job,
@@ -149,9 +150,11 @@ function JobCard({
 export function JobCards({
   projects,
   isFetching,
+  user,
 }: {
   projects: Project[];
   isFetching: boolean;
+  user: User;
 }) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [selectedJob, setSelectedJob] = useState<Project | null>(null);
@@ -263,6 +266,7 @@ export function JobCards({
         job={selectedJob}
         isOpen={isModalOpen}
         onClose={handleCloseModal}
+        user={user}
       />
     </>
   );

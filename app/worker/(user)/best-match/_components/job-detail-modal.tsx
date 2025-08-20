@@ -8,6 +8,12 @@ import {
 } from '@/components/ui/shadcn/dialog';
 import { Button } from '@/components/ui/shadcn/button';
 import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components/ui/shadcn/tooltip';
+import {
   Heart,
   ExternalLink,
   Flag,
@@ -22,13 +28,22 @@ import {
 } from 'lucide-react';
 import { Project } from '@/lib/services/project-service';
 
+import { User } from '@/lib/types/user';
+import { IdentityVerificationStatus } from '@/lib/enums';
+
 interface JobDetailModalProps {
   job: Project | null;
   isOpen: boolean;
   onClose: () => void;
+  user: User;
 }
 
-export function JobDetailModal({ job, isOpen, onClose }: JobDetailModalProps) {
+export function JobDetailModal({
+  job,
+  isOpen,
+  onClose,
+  user,
+}: JobDetailModalProps) {
   if (!job) return null;
 
   const formatTimeAgo = (dateString: string) => {
@@ -80,6 +95,42 @@ export function JobDetailModal({ job, isOpen, onClose }: JobDetailModalProps) {
     }
     return 'Flexible';
   };
+
+  // Check if user's identity verification is completed
+  const isIdentityVerificationCompleted = () => {
+    return (
+      user.identityVerificationStatus === IdentityVerificationStatus.APPROVED ||
+      user.identityVerificationStatus === IdentityVerificationStatus.COMPLETED
+    );
+  };
+
+  // Get the appropriate button text and disabled state
+  const getApplyButtonProps = () => {
+    if (job.isApplied) {
+      return {
+        text: 'Already Applied',
+        disabled: true,
+        tooltip: 'You have already applied to this job',
+      };
+    }
+
+    if (!isIdentityVerificationCompleted()) {
+      return {
+        text: 'Complete Identity Verification',
+        disabled: true,
+        tooltip:
+          'You must complete identity verification before applying to jobs',
+      };
+    }
+
+    return {
+      text: 'Apply now',
+      disabled: false,
+      tooltip: '',
+    };
+  };
+
+  const applyButtonProps = getApplyButtonProps();
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
@@ -243,36 +294,49 @@ export function JobDetailModal({ job, isOpen, onClose }: JobDetailModalProps) {
                 <span>Open Project in a new window</span>
                 <ExternalLink className="w-4 h-4" />
               </Button>
-              <Button
-                className="w-full bg-green-600 hover:bg-green-700"
-                disabled={job.isApplied}
-                onClick={() => {
-                  // Pass job data via URL parameters
-                  const jobData = encodeURIComponent(
-                    JSON.stringify({
-                      id: job.id,
-                      title: job.title,
-                      description: job.description,
-                      budget: job.budget,
-                      budgetType: job.budgetType,
-                      hourlyFrom: job.hourlyFrom,
-                      hourlyTo: job.hourlyTo,
-                      level: job.level,
-                      requiredSkills: job.requiredSkills,
-                      createdAt: job.createdAt,
-                      deadline: job.deadline,
-                      estimatedHours: job.estimatedHours,
-                      isApplied: job.isApplied,
-                    })
-                  );
-                  window.open(
-                    `/job/${job.id}/apply?jobData=${jobData}`,
-                    '_self'
-                  );
-                }}
-              >
-                Apply now
-              </Button>
+              <TooltipProvider>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      className="w-full bg-green-600 hover:bg-green-700"
+                      disabled={applyButtonProps.disabled}
+                      onClick={() => {
+                        if (applyButtonProps.disabled) return;
+
+                        // Pass job data via URL parameters
+                        const jobData = encodeURIComponent(
+                          JSON.stringify({
+                            id: job.id,
+                            title: job.title,
+                            description: job.description,
+                            budget: job.budget,
+                            budgetType: job.budgetType,
+                            hourlyFrom: job.hourlyFrom,
+                            hourlyTo: job.hourlyTo,
+                            level: job.level,
+                            requiredSkills: job.requiredSkills,
+                            createdAt: job.createdAt,
+                            deadline: job.deadline,
+                            estimatedHours: job.estimatedHours,
+                            isApplied: job.isApplied,
+                          })
+                        );
+                        window.open(
+                          `/job/${job.id}/apply?jobData=${jobData}`,
+                          '_self'
+                        );
+                      }}
+                    >
+                      {applyButtonProps.text}
+                    </Button>
+                  </TooltipTrigger>
+                  {applyButtonProps.tooltip && (
+                    <TooltipContent>
+                      <p>{applyButtonProps.tooltip}</p>
+                    </TooltipContent>
+                  )}
+                </Tooltip>
+              </TooltipProvider>
               <Button variant="outline" className="w-full">
                 <Heart className="w-4 h-4 mr-2" />
                 Save job

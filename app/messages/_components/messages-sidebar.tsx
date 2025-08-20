@@ -7,8 +7,7 @@ import {
   useSocketEvent,
   useSocketEmit,
 } from '@/components/common/chat-socket-provider';
-import { ChatRoom } from '../_types/chat.types';
-import { useRoomSelection } from '../_context/room-selection-context';
+import { ChatRoom, Message } from '../_types/chat.types';
 import {
   formatRoomTime,
   sortRoomsByActivity,
@@ -20,42 +19,98 @@ import { Heading } from '@/components/ui/shadcn/heading';
 import { Button } from '@/components/ui/shadcn/button';
 import { Input } from '@/components/ui/shadcn/input';
 import { useRouter } from 'next/navigation';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/shadcn/tabs';
+import { useRoomSelection } from '../_context/room-selection-context';
 
-export function MessagesSidebar({ roomId }: { roomId: string }) {
+export function MessagesSidebar({
+  roomId,
+  userId,
+}: {
+  roomId: string;
+  userId: string;
+}) {
   const [rooms, setRooms] = useState<ChatRoom[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [filter, setFilter] = useState<'all' | 'unread' | 'archived'>('all');
   const router = useRouter();
+  const { setActiveRoom } = useRoomSelection();
 
-  const {
-    activeUserId: userId,
-    // navigateToRoom,
-  } = useRoomSelection();
   const { isConnected } = useChatSocket();
   const { emit } = useSocketEmit();
 
-  // Join user rooms on mount
+  // Function to refresh rooms list
+  const refreshRoomsList = () => {
+    if (isConnected && userId) {
+      console.log('MessagesSidebar: Refreshing rooms list for user:', userId);
+      emit('get-rooms-list', { roomId: '' }); // Empty roomId to get all rooms
+    }
+  };
+
+  // Join user rooms and get initial rooms list on mount
   useEffect(() => {
     if (isConnected && userId) {
+      console.log('MessagesSidebar: Initializing rooms for user:', userId);
       emit('join-user-rooms', { userId });
+      refreshRoomsList();
     }
   }, [isConnected, userId]);
 
   // Socket event listeners
   useSocketEvent<ChatRoom[]>('rooms-list', (roomsList) => {
-    setRooms(sortRoomsByActivity(roomsList));
+    console.log('MessagesSidebar: Received rooms-list event:', roomsList);
+    console.log('MessagesSidebar: Current user ID:', userId);
+    console.log('MessagesSidebar: Number of rooms received:', roomsList.length);
+    const sortedRooms = sortRoomsByActivity(roomsList);
+    setRooms(sortedRooms);
+
+    // Set active room if we have a roomId and the room exists in the list
+    if (roomId) {
+      const activeRoom = sortedRooms.find((room) => room.id === roomId);
+      if (activeRoom) {
+        setActiveRoom(activeRoom);
+      }
+    }
   });
 
-  useSocketEvent(
-    'new-message',
-    () => {
-      // Refresh rooms list to update last message
-      if (userId) {
-        emit('join-user-rooms', { userId });
-      }
-    },
-    [userId]
-  );
+  // Listen for new messages to update room list
+  useSocketEvent<Message>('new-message', (message) => {
+    console.log('MessagesSidebar: New message received:', message);
+    // Refresh rooms list to update last message and unread count
+    refreshRoomsList();
+  });
+
+  // Listen for room creation events
+  useSocketEvent<ChatRoom>('room-created', (newRoom) => {
+    // Check if current user is a participant in the new room
+    const isParticipant = newRoom.participants.some((p) => p.id === userId);
+    console.log('MessagesSidebar: Is current user participant?', isParticipant);
+
+    if (isParticipant) {
+      // Add the new room to the list
+      setRooms((prevRooms) => {
+        const updatedRooms = [...prevRooms, newRoom];
+        return sortRoomsByActivity(updatedRooms);
+      });
+      // Also refresh the rooms list to ensure we have the latest data
+      refreshRoomsList();
+    } else {
+      console.log(
+        'MessagesSidebar: Current user is not a participant, ignoring room'
+      );
+    }
+  });
+
+  // Listen for room updates
+  useSocketEvent<ChatRoom>('room-updated', (updatedRoom) => {
+    console.log('MessagesSidebar: Room updated:', updatedRoom);
+    // Update the room in the list
+    setRooms((prevRooms) => {
+      const updatedRooms = prevRooms.map((room) =>
+        room.id === updatedRoom.id ? updatedRoom : room
+      );
+      return sortRoomsByActivity(updatedRooms);
+    });
+  });
 
   // Filter rooms based on search and filter criteria
   const filteredRooms = rooms.filter((room) => {
@@ -88,19 +143,33 @@ export function MessagesSidebar({ roomId }: { roomId: string }) {
     }
   };
 
+  const handleCreateTestRoom = () => {
+    if (isConnected && userId) {
+      console.log('MessagesSidebar: Creating test room');
+      emit('create-room', {
+        participants: [userId], // Create a room with just the current user for testing
+        type: 'DIRECT_MESSAGE',
+        name: 'Test Room',
+        description: 'A test room for debugging',
+      });
+    }
+  };
+
   return (
     <div className="flex flex-col h-full">
       {/* Header */}
       <div className="flex items-center justify-between p-4 border-b border-gray-200">
         <Heading level={2}>Messages</Heading>
         <div className="flex items-center gap-2">
-          <Button variant="ghost" size="icon" title="New conversation">
+          <Button
+            variant="ghost"
+            size="icon"
+            title="New conversation"
+            onClick={handleCreateTestRoom}
+          >
             <Plus size={18} />
           </Button>
-          <Button
-            className="p-2 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-lg"
-            title="More options"
-          >
+          <Button variant="ghost" title="More options">
             <MoreHorizontal size={18} />
           </Button>
         </div>
@@ -123,27 +192,25 @@ export function MessagesSidebar({ roomId }: { roomId: string }) {
       </div>
 
       {/* Filter Tabs */}
-      <div className="flex border-b border-gray-200">
-        {(['all', 'unread'] as const).map((filterType) => (
-          <Button
-            key={filterType}
-            onClick={() => setFilter(filterType)}
-            className={`flex-1 px-4 py-3 text-sm font-medium capitalize ${
-              filter === filterType
-                ? 'text-blue-600 border-b-2 border-blue-600'
-                : 'text-gray-500 hover:text-gray-700'
-            }`}
-          >
-            {filterType}
-            {filterType === 'unread' &&
-              rooms.filter((r) => r.unreadCount > 0).length > 0 && (
-                <span className="ml-2 bg-blue-500 text-white text-xs rounded-full px-2 py-0.5">
-                  {rooms.filter((r) => r.unreadCount > 0).length}
-                </span>
-              )}
-          </Button>
-        ))}
-      </div>
+      <Tabs
+        value={filter}
+        onValueChange={(value) => setFilter(value as 'all' | 'unread')}
+        className="w-full"
+      >
+        <TabsList className="grid w-full grid-cols-2">
+          <TabsTrigger value="all" className="flex items-center gap-2">
+            All
+          </TabsTrigger>
+          <TabsTrigger value="unread" className="flex items-center gap-2">
+            Unread
+            {rooms.filter((r) => r.unreadCount > 0).length > 0 && (
+              <span className="bg-blue-500 text-white text-xs rounded-full px-2 py-0.5">
+                {rooms.filter((r) => r.unreadCount > 0).length}
+              </span>
+            )}
+          </TabsTrigger>
+        </TabsList>
+      </Tabs>
 
       {/* Connection Status */}
       {!isConnected && (
@@ -153,7 +220,7 @@ export function MessagesSidebar({ roomId }: { roomId: string }) {
       )}
 
       {/* Conversations List */}
-      <div className="flex-1 overflow-y-auto">
+      <div className="flex-1 overflow-y-auto scrollbar-thin scrollbar-thumb-gray-200 scrollbar-track-gray-50 hover:scrollbar-thumb-gray-300">
         {filteredRooms.length === 0 ? (
           <div className="p-8 text-center text-gray-500">
             <div className="mb-4">

@@ -1,4 +1,4 @@
-import { ChatRoom, Message, CreateRoomRequest } from '../_types/chat.types';
+import { ChatRoom, Message } from '../_types/chat.types';
 import { User } from '@/lib/types/user';
 import {
   chatService,
@@ -66,10 +66,6 @@ export function getRoomDisplayName(
   room: ChatRoom,
   currentUserId: string
 ): string {
-  if (room.type === 'PROJECT_CHAT') {
-    return room.name || 'Project Chat';
-  }
-
   // Safety check: ensure participants exists and is an array
   if (!room.participants || !Array.isArray(room.participants)) {
     console.warn('Room participants is missing or invalid:', room);
@@ -81,6 +77,11 @@ export function getRoomDisplayName(
     (p) => p.id !== currentUserId
   );
   return otherParticipant?.firstName || 'Unknown User';
+}
+
+export function getRoomChatHeader(room: ChatRoom, currentUserId: string) {
+  console.log('getRoomChatHeader: Room:', room);
+  return `${room.name} - ${getRoomDisplayName(room, currentUserId)}`;
 }
 
 /**
@@ -388,11 +389,14 @@ export async function createOrFindDirectMessageRoom(
       participants: [
         {
           userId: participantId,
-          role: 'REQUESTER',
           joinedAt: new Date().toISOString(),
+          firstName: '',
+          lastName: '',
+          role: '',
+          country: '',
         },
       ],
-      type: 'DIRECT_MESSAGE',
+      type: 'PROJECT_CHAT',
     };
 
     const response = await chatService.createOrFindRoom(request);
@@ -415,49 +419,6 @@ export async function createOrFindDirectMessageRoom(
   }
 }
 
-/**
- * Create a project-related chat room
- */
-export async function createProjectChatRoom(
-  participantIds: string[],
-  projectId: string,
-  projectName?: string,
-  onRoomReady?: (roomId: string) => void,
-  onError?: (error: string) => void
-): Promise<string | null> {
-  try {
-    const request: CreateRoomRequest = {
-      participants: participantIds.map((id) => ({
-        userId: id,
-        role: 'WORKER',
-        joinedAt: new Date().toISOString(),
-      })),
-      type: 'PROJECT_CHAT',
-      name: projectName ? `${projectName} Discussion` : 'Project Discussion',
-      description: `Chat room for project discussions`,
-      projectId: projectId,
-    };
-
-    const room = await chatService.createOrFindRoom(request);
-    return room.room.id;
-  } catch (error) {
-    console.error('Failed to create project chat room:', error);
-    const errorMessage =
-      error instanceof Error
-        ? error.message
-        : 'Failed to create project chat room';
-
-    if (onError) {
-      onError(errorMessage);
-    }
-
-    return null;
-  }
-}
-
-/**
- * Navigate to chat room and handle room selection
- */
 export function navigateToRoom(
   roomId: string,
   router?: { push: (path: string) => void },
@@ -498,58 +459,8 @@ export function navigateToRoomWithContext(
 
 /**
  * Get or create a chat room for messaging a freelancer about a proposal
+ * Uses HTTP for room creation (legacy function - use WebSocket version in components)
  */
-export async function initiateChatWithFreelancer(
-  freelancerId: string,
-  freelancerName: string,
-  projectContext?: {
-    projectId: string;
-    projectName: string;
-  },
-  callbacks?: {
-    onRoomReady?: (roomId: string) => void;
-    onError?: (error: string) => void;
-    onNavigate?: (roomId: string) => void;
-  }
-): Promise<string | null> {
-  try {
-    let roomId: string | null = null;
-
-    if (projectContext) {
-      // For project-related chats, create a project chat room
-      roomId = await createProjectChatRoom(
-        [freelancerId],
-        projectContext.projectId,
-        projectContext.projectName,
-        callbacks?.onRoomReady,
-        callbacks?.onError
-      );
-    } else {
-      // For general inquiries, create a direct message
-      roomId = await createOrFindDirectMessageRoom(
-        freelancerId,
-        callbacks?.onRoomReady,
-        callbacks?.onError
-      );
-    }
-
-    if (roomId && callbacks?.onNavigate) {
-      callbacks.onNavigate(roomId);
-    }
-
-    return roomId;
-  } catch (error) {
-    console.error('Failed to initiate chat with freelancer:', error);
-    const errorMessage =
-      error instanceof Error ? error.message : 'Failed to start conversation';
-
-    if (callbacks?.onError) {
-      callbacks.onError(errorMessage);
-    }
-
-    return null;
-  }
-}
 
 /**
  * Check if current user can message another user

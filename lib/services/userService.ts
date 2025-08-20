@@ -75,7 +75,7 @@ export interface RequesterProfile {
   updatedAt: string;
   companyName?: string;
   companyWebsite?: string;
-  companySize?: string;
+  companySize?: number;
   paymentIsVerified: boolean;
   paymentMethod?: string;
 }

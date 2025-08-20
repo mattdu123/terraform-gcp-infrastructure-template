@@ -11,6 +11,21 @@ export interface ChatRoom {
   type: 'DIRECT_MESSAGE' | 'GROUP_CHAT' | 'PROJECT_CHAT';
 }
 
+// Backend DTO types to match what the backend emits
+export interface CreateChattingRoomResponseDto {
+  id: string;
+  name: string;
+  description: string;
+  projectId: string;
+  createdBy: string;
+  participants: ConversationParticipant[];
+}
+
+export interface CreateChattingResponseDto {
+  room: CreateChattingRoomResponseDto;
+  isNewRoom: boolean;
+}
+
 export interface Message {
   id: string;
   roomId: string;
@@ -51,6 +66,8 @@ export interface SocketEvents {
     participants: string[];
     type: 'DIRECT_MESSAGE' | 'GROUP_CHAT' | 'PROJECT_CHAT';
     name?: string;
+    description?: string;
+    projectId?: string;
   };
   'update-room': { roomId: string; updates: Partial<ChatRoom> };
   'delete-message': { messageId: string; roomId: string };
@@ -67,8 +84,8 @@ export interface SocketEvents {
   'user-stopped-typing': { userId: string; roomId: string };
   'user-joined-room': { userId: string; roomId: string; user: User };
   'user-left-room': { userId: string; roomId: string };
-  'room-created': ChatRoom;
-  'room-updated': ChatRoom;
+  'room-created': CreateChattingResponseDto;
+  'room-updated': CreateChattingResponseDto;
   'connection-status': { isConnected: boolean };
   error: { message: string; code?: string };
 }
@@ -100,7 +117,13 @@ export interface PaginatedMessages {
 
 export interface ConversationParticipant {
   userId: string;
-  role: 'REQUESTER' | 'WORKER';
+  firstName: string;
+  lastName: string;
+  role: string;
+  country: string;
+  pictureUrl?: string;
+  avatar?: string;
+  isOnline?: boolean;
   joinedAt: string;
   leftAt?: string;
   isActive?: boolean;
@@ -112,8 +135,8 @@ export interface ConversationParticipant {
 export interface CreateRoomRequest {
   participants: ConversationParticipant[];
   type: 'DIRECT_MESSAGE' | 'GROUP_CHAT' | 'PROJECT_CHAT';
-  name?: string;
-  description?: string;
+  name: string;
+  description: string;
   projectId?: string;
 }
 

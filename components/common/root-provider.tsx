@@ -72,8 +72,6 @@ function ChatSocketWrapper({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  console.log('ChatSocketWrapper: Rendering with token:', !!token);
-
   return (
     <ChatSocketProvider
       serverUrl={process.env.NEXT_PUBLIC_SOCKET_URL || 'http://localhost:4000'}

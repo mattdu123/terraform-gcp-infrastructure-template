@@ -40,6 +40,8 @@ async function WorkerHomeLayout({ children }: React.PropsWithChildren) {
       country: user.country,
       firstName: user.firstName,
       lastName: user.lastName,
+      identityVerificationStatus: user.identityVerificationStatus,
+      inquiryId: user.inquiryId,
       pictureUrl: user.pictureUrl,
       createdAt: user.createdAt,
       updatedAt: user.updatedAt,

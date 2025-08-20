@@ -1,6 +1,6 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { toast } from 'sonner'; // Assuming you're using sonner for toasts
+import { toast } from 'sonner';
 
 export interface ProjectActionHandlers {
   onViewProposals?: (projectId: string) => void;

@@ -7,7 +7,6 @@ import { ProposalTable } from './proposal-table';
 
 export const ViewProposals = ({ id }: { id: string }) => {
   const { proposals, isLoading, fetchProposals } = useGetProposals(id);
-  console.log(proposals);
 
   useEffect(() => {
     fetchProposals();

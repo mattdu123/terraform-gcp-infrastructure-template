@@ -17,7 +17,6 @@ export async function requireUserInServerComponent(): Promise<User> {
       redirect('/auth/sign-in');
     }
 
-    console.log(`Successfully authenticated user: ${user.email || user.id}`);
     return user;
   } catch (error: unknown) {
     console.error('Authentication error in server component:', error);

@@ -27,12 +27,12 @@ export async function createServerApiClient(
   }
 
   // Debug logging for the token
-  if (process.env.NODE_ENV !== 'production') {
-    console.log(
-      '[createServerApiClient] Auth token from cookie:',
-      authToken ? 'present' : 'missing'
-    );
-  }
+  // if (process.env.NODE_ENV !== 'production') {
+  //   console.log(
+  //     '[createServerApiClient] Auth token from cookie:',
+  //     authToken ? 'present' : 'missing'
+  //   );
+  // }
 
   const client = axios.create({
     baseURL,
@@ -44,16 +44,16 @@ export async function createServerApiClient(
   });
 
   // Debug logging for every request
-  client.interceptors.request.use((config) => {
-    if (process.env.NODE_ENV !== 'production') {
-      console.log('[createServerApiClient] Outgoing request:', {
-        url: config.url,
-        method: config.method,
-        hasAuthHeader: !!config.headers.Authorization,
-      });
-    }
-    return config;
-  });
+  // client.interceptors.request.use((config) => {
+  //   if (process.env.NODE_ENV !== 'production') {
+  //     console.log('[createServerApiClient] Outgoing request:', {
+  //       url: config.url,
+  //       method: config.method,
+  //       hasAuthHeader: !!config.headers.Authorization,
+  //     });
+  //   }
+  //   return config;
+  // });
 
   return client;
 }

@@ -22,6 +22,7 @@ import { UpdatePasswordFormContainer } from './update-password-form-container';
 import { UpdateAccountDetailsFormContainer } from './update-account-details-form-container';
 import { UpdateAccountImageContainer } from './update-account-image-container';
 import { User } from '@/lib/types/user';
+import AccountIdentityVerification from './account-identity-verification';
 
 export function PersonalAccountSettingsContainer(
   props: React.PropsWithChildren<{
@@ -151,6 +152,24 @@ export function PersonalAccountSettingsContainer(
 
           <CardContent>
             <MultiFactorAuthFactorsList userId={props.userId} />
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>
+              <Trans i18nKey={'common:accountIdentityVerification'} />
+            </CardTitle>
+
+            <CardDescription>
+              <Trans
+                i18nKey={'common:accountIdentityVerificationDescription'}
+              />
+            </CardDescription>
+          </CardHeader>
+
+          <CardContent>
+            <AccountIdentityVerification />
           </CardContent>
         </Card>
 

@@ -4,6 +4,19 @@ import {
   FixedPriceFormData,
   HourlyFormData,
 } from '@/app/job/[id]/apply/_components/apply-container';
+import { WorkerProposalsOffers } from '../types/proposals-offers.types';
+
+export interface CreateProject {
+  title: string;
+  description: string;
+  requiredSkills: string[];
+  scope: 'SMALL' | 'MEDIUM' | 'LARGE';
+  level: 'Entry' | 'Intermediate' | 'Expert';
+  budgetType: 'HOURLY' | 'FIXED';
+  hourlyFrom?: number;
+  hourlyTo?: number;
+  budget?: number;
+}
 
 export interface Project {
   id: string;
@@ -46,6 +59,7 @@ export interface ApplyProject {
 
 export interface ViewProposal {
   firstName: string;
+  lastName: string;
   country: string;
   title: string;
   completedJobs: number;
@@ -58,12 +72,12 @@ export interface ViewProposal {
   projectName?: string;
 }
 
-const handleApiError = (error: unknown): Project[] => {
+const handleApiError = (error: unknown): never => {
   console.error('API Error:', error);
   if (axios.isAxiosError(error)) {
     console.error('Axios Error:', error.response?.data || error.message);
   }
-  return [];
+  throw error;
 };
 
 function isFixedPriceFormData(
@@ -73,13 +87,16 @@ function isFixedPriceFormData(
 }
 
 export const projectService = {
+  createProject: async (data: CreateProject): Promise<CreateProject> => {
+    try {
+      const response = await apiClient.post('/projects/create', data);
+      return response.data;
+    } catch (error) {
+      return handleApiError(error);
+    }
+  },
   getProjects: async (searchQuery: string): Promise<Project[]> => {
     try {
-      if (!process.env.NEXT_PUBLIC_API_URL) {
-        console.warn('NEXT_PUBLIC_API_URL is not configured');
-        return [];
-      }
-
       const response = await apiClient.get<Project[]>(
         `/projects?search=${searchQuery}`
       );
@@ -143,7 +160,31 @@ export const projectService = {
     const response = await apiClient.get<ViewProposal[]>(
       `/projects/${projectId}/view-proposals`
     );
-    console.log(response.data);
     return response.data;
+  },
+
+  checkWorkerApplicationStatus: async (
+    projectId: string,
+    workerUserId: string
+  ) => {
+    try {
+      const response = await apiClient.get(
+        `/projects/${projectId}/worker/${workerUserId}/application-status`
+      );
+      return response.data;
+    } catch (error) {
+      return handleApiError(error);
+    }
+  },
+
+  getWorkerProposalsAndOffers: async (): Promise<WorkerProposalsOffers> => {
+    try {
+      const response = await apiClient.get<WorkerProposalsOffers>(
+        '/projects/worker/proposals-and-offers'
+      );
+      return response.data;
+    } catch (error) {
+      return handleApiError(error);
+    }
   },
 };

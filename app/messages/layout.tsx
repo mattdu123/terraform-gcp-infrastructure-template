@@ -5,7 +5,6 @@ import {
   PageMobileNavigation,
   PageNavigation,
 } from '@/components/ui/bcm/page';
-import { RoomSelectionProvider } from './_context/room-selection-context';
 import { MessagesSocketWrapper } from './_components/messages-socket-wrapper';
 import { If } from '@/components/ui/bcm/if';
 import { personalAccountNavigationConfig } from '@/config/worker-account-navigation.config';
@@ -27,6 +26,11 @@ async function MessagesLayout({ children }: React.PropsWithChildren) {
       country: user.country,
       firstName: user.firstName,
       lastName: user.lastName,
+      identityVerificationStatus: user.identityVerificationStatus,
+      inquiryId: user.inquiryId,
+      pictureUrl: user.pictureUrl,
+      createdAt: user.createdAt,
+      updatedAt: user.updatedAt,
     },
   };
 
@@ -46,9 +50,7 @@ async function MessagesLayout({ children }: React.PropsWithChildren) {
 
         <HomeMobileNavigation />
       </PageMobileNavigation>
-      <MessagesSocketWrapper>
-        <RoomSelectionProvider>{children}</RoomSelectionProvider>
-      </MessagesSocketWrapper>
+      <MessagesSocketWrapper>{children}</MessagesSocketWrapper>
     </Page>
   );
 }

@@ -16,9 +16,10 @@ import {
 import { Textarea } from '@/components/ui/shadcn/textarea';
 import { Heart, MessageSquare } from 'lucide-react';
 import { WorkerProfile } from '@/lib/services/userService';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Heading } from '@/components/ui/shadcn/heading';
 import { projectService } from '@/lib/services/project-service';
+import { toast } from 'sonner';
 
 export function WorkerInviteList({
   workers,
@@ -57,20 +58,44 @@ function WorkerInviteCard({
 }) {
   const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
   const [inviteMessage, setInviteMessage] = useState(
-    `Hello! Eko\n\nI'd like to invite you to take a look at the job I've posted.\n\nPlease submit a proposal if you're available and interested.\n\nMalthi M.`
+    `Hello! ${worker.firstName}\n\nI'd like to invite you to take a look at the job I've posted.\n\nPlease submit a proposal if you're available and interested.\n\n`
   );
   const [invitesLeft, setInvitesLeft] = useState(3);
   const [isInvited, setIsInvited] = useState(false);
+  const [applicationStatus, setApplicationStatus] = useState<{
+    hasApplied: boolean;
+    applicationStatus: string | null;
+    applicationId: string | null;
+    appliedAt: string | null;
+  } | null>(null);
+  const [isCheckingStatus, setIsCheckingStatus] = useState(true);
+
+  // Check application status when component mounts
+  useEffect(() => {
+    const checkApplicationStatus = async () => {
+      try {
+        setIsCheckingStatus(true);
+        const status = await projectService.checkWorkerApplicationStatus(
+          projectId,
+          worker.id
+        );
+        setApplicationStatus(status);
+
+        // If worker has already been invited, update the UI
+        if (status.hasApplied && status.applicationStatus === 'INVITED') {
+          setIsInvited(true);
+        }
+      } catch (error) {
+        console.error('Error checking application status:', error);
+      } finally {
+        setIsCheckingStatus(false);
+      }
+    };
+
+    checkApplicationStatus();
+  }, [projectId, worker.id]);
 
   const handleSendInvitation = async () => {
-    // Here you would typically send the invitation to your backend
-    console.log(
-      'Sending invitation to:',
-      worker.firstName,
-      worker.id,
-      'with message:',
-      inviteMessage
-    );
     try {
       await projectService.inviteWorkerToProject(
         projectId,
@@ -80,7 +105,7 @@ function WorkerInviteCard({
       setInvitesLeft((prev) => prev - 1);
       setIsInvited(true);
       setIsInviteModalOpen(false);
-      // You could show a success toast here
+      toast.success('Invitation sent successfully');
     } catch (error) {
       console.error('Error sending invitation:', error);
     }
@@ -180,13 +205,67 @@ function WorkerInviteCard({
               >
                 Hire
               </Button>
-              <Button
-                onClick={() => setIsInviteModalOpen(true)}
-                disabled={isInvited}
-                className="min-w-[100px] bg-green-600 hover:bg-green-700 text-white disabled:bg-gray-400 disabled:cursor-not-allowed"
-              >
-                {isInvited ? 'Invited' : 'Invite to Job'}
-              </Button>
+
+              {/* Application Status Indicator */}
+              {isCheckingStatus ? (
+                <div className="min-w-[100px] text-center text-sm text-gray-500">
+                  Checking...
+                </div>
+              ) : applicationStatus?.hasApplied ? (
+                <div className="flex flex-col items-center gap-1">
+                  <Badge
+                    variant="secondary"
+                    className={`text-xs ${
+                      applicationStatus.applicationStatus === 'ACCEPTED'
+                        ? 'bg-green-100 text-green-700'
+                        : applicationStatus.applicationStatus === 'REJECTED'
+                          ? 'bg-red-100 text-red-700'
+                          : applicationStatus.applicationStatus === 'INVITED'
+                            ? 'bg-blue-100 text-blue-700'
+                            : 'bg-yellow-100 text-yellow-700'
+                    }`}
+                  >
+                    {applicationStatus.applicationStatus === 'ACCEPTED' &&
+                      'Accepted'}
+                    {applicationStatus.applicationStatus === 'REJECTED' &&
+                      'Rejected'}
+                    {applicationStatus.applicationStatus === 'INVITED' &&
+                      'Invited'}
+                    {applicationStatus.applicationStatus === 'PENDING' &&
+                      'Applied'}
+                    {applicationStatus.applicationStatus === 'WITHDRAWN' &&
+                      'Withdrawn'}
+                    {applicationStatus.applicationStatus === 'DECLINED' &&
+                      'Declined'}
+                  </Badge>
+                  {applicationStatus.applicationStatus === 'INVITED' && (
+                    <Button
+                      onClick={() => setIsInviteModalOpen(true)}
+                      disabled={true}
+                      className="min-w-[100px] bg-gray-400 text-white cursor-not-allowed"
+                    >
+                      Already Invited
+                    </Button>
+                  )}
+                  {applicationStatus.applicationStatus === 'PENDING' && (
+                    <Button
+                      onClick={() => setIsInviteModalOpen(true)}
+                      disabled={true}
+                      className="min-w-[100px] bg-gray-400 text-white cursor-not-allowed"
+                    >
+                      Already Applied
+                    </Button>
+                  )}
+                </div>
+              ) : (
+                <Button
+                  onClick={() => setIsInviteModalOpen(true)}
+                  disabled={isInvited}
+                  className="min-w-[100px] bg-green-600 hover:bg-green-700 text-white disabled:bg-gray-400 disabled:cursor-not-allowed"
+                >
+                  {isInvited ? 'Invited' : 'Invite to Job'}
+                </Button>
+              )}
             </div>
           </div>
         </CardContent>
@@ -205,33 +284,83 @@ function WorkerInviteCard({
               <AvatarImage src={worker.profileImage} alt={worker.firstName} />
               <AvatarFallback>{worker.firstName?.charAt(0)}</AvatarFallback>
             </Avatar>
-            <div>
+            <div className="flex-1">
               <Heading level={3}>
                 {worker.firstName} {worker.lastName?.charAt(0)}.
               </Heading>
               <Heading level={6}>{worker.title}</Heading>
+              {applicationStatus?.hasApplied && (
+                <Badge
+                  variant="secondary"
+                  className={`mt-2 text-xs ${
+                    applicationStatus.applicationStatus === 'ACCEPTED'
+                      ? 'bg-green-100 text-green-700'
+                      : applicationStatus.applicationStatus === 'REJECTED'
+                        ? 'bg-red-100 text-red-700'
+                        : applicationStatus.applicationStatus === 'INVITED'
+                          ? 'bg-blue-100 text-blue-700'
+                          : 'bg-yellow-100 text-yellow-700'
+                  }`}
+                >
+                  Status: {applicationStatus.applicationStatus}
+                  {applicationStatus.appliedAt && (
+                    <span className="ml-2 text-xs opacity-75">
+                      (
+                      {new Date(
+                        applicationStatus.appliedAt
+                      ).toLocaleDateString()}
+                      )
+                    </span>
+                  )}
+                </Badge>
+              )}
             </div>
           </div>
 
           {/* Message Section */}
           <div className="mb-6">
             <Heading level={4}>Message</Heading>
-            <Textarea
-              value={inviteMessage}
-              onChange={(e) => setInviteMessage(e.target.value)}
-              placeholder="Enter your message..."
-            />
-            <Button
-              variant="outline"
-              className="mt-2"
-              onClick={() =>
-                setInviteMessage(
-                  `Hello! Eko\n\nI'd like to invite you to take a look at the job I've posted.\n\nPlease submit a proposal if you're available and interested.\n\nMalthi M.`
-                )
-              }
-            >
-              Revert to a default message
-            </Button>
+            {applicationStatus?.hasApplied ? (
+              <div className="p-4 bg-gray-50 rounded-lg">
+                <p className="text-sm text-gray-600 mb-2">
+                  This worker has already{' '}
+                  {applicationStatus.applicationStatus === 'INVITED'
+                    ? 'been invited to'
+                    : 'applied to'}{' '}
+                  this project.
+                </p>
+                {applicationStatus.applicationStatus === 'PENDING' && (
+                  <p className="text-sm text-blue-600">
+                    You can review their application in the "Review Proposals"
+                    section.
+                  </p>
+                )}
+                {applicationStatus.applicationStatus === 'INVITED' && (
+                  <p className="text-sm text-blue-600">
+                    You can send them a message or wait for their response.
+                  </p>
+                )}
+              </div>
+            ) : (
+              <>
+                <Textarea
+                  value={inviteMessage}
+                  onChange={(e) => setInviteMessage(e.target.value)}
+                  placeholder="Enter your message..."
+                />
+                <Button
+                  variant="outline"
+                  className="mt-2"
+                  onClick={() =>
+                    setInviteMessage(
+                      `Hello! Eko\n\nI'd like to invite you to take a look at the job I've posted.\n\nPlease submit a proposal if you're available and interested.\n\nMalthi M.`
+                    )
+                  }
+                >
+                  Revert to a default message
+                </Button>
+              </>
+            )}
           </div>
 
           {/* Consultation Section */}
@@ -256,9 +385,16 @@ function WorkerInviteCard({
             </Heading>
             <Button
               onClick={handleSendInvitation}
-              className="bg-green-600 hover:bg-green-700 text-white px-6"
+              disabled={applicationStatus?.hasApplied}
+              className={`px-6 ${
+                applicationStatus?.hasApplied
+                  ? 'bg-gray-400 cursor-not-allowed'
+                  : 'bg-green-600 hover:bg-green-700'
+              } text-white`}
             >
-              Send Invitation
+              {applicationStatus?.hasApplied
+                ? 'Already Applied/Invited'
+                : 'Send Invitation'}
             </Button>
           </div>
         </DialogContent>

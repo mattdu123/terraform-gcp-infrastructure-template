@@ -13,6 +13,7 @@ import {
 import { personalAccountNavigationConfig } from '@/config/worker-account-navigation.config';
 import { requireUserInServerComponent } from '@/lib/services/require-user-in-server-component';
 import { RoomSelectionProvider } from '@/app/messages/_context/room-selection-context';
+import { MessagesSocketWrapper } from '@/app/messages/_components/messages-socket-wrapper';
 import { cookies } from 'next/headers';
 
 async function JobLayout({ children }: { children: React.ReactNode }) {
@@ -26,6 +27,11 @@ async function JobLayout({ children }: { children: React.ReactNode }) {
       country: user.country,
       firstName: user.firstName,
       lastName: user.lastName,
+      identityVerificationStatus: user.identityVerificationStatus,
+      inquiryId: user.inquiryId,
+      pictureUrl: user.pictureUrl,
+      createdAt: user.createdAt,
+      updatedAt: user.updatedAt,
     },
   };
   return (
@@ -45,9 +51,11 @@ async function JobLayout({ children }: { children: React.ReactNode }) {
         <HomeMobileNavigation />
       </PageMobileNavigation>
       <UserWorkspaceContextProvider value={workspace}>
-        <RoomSelectionProvider initialUserId={user.id}>
-          {children}
-        </RoomSelectionProvider>
+        <MessagesSocketWrapper>
+          <RoomSelectionProvider initialUserId={user.id}>
+            {children}
+          </RoomSelectionProvider>
+        </MessagesSocketWrapper>
       </UserWorkspaceContextProvider>
     </Page>
   );
