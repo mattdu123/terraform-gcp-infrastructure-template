@@ -128,5 +128,6 @@
   "emailAddress": "Email Address",
   "password": "Password",
   "noData": "No data",
-  "noNotifications": "No notifications"
+  "noNotifications": "All caught up!",
+  "notifications": "Notifications"
 }

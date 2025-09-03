@@ -17,41 +17,39 @@ import { cn } from '@/lib/utils/cn';
 
 import { useDismissNotification } from '@/lib/hooks/use-dismiss-notification';
 import { useFetchNotifications } from '@/lib/hooks/use-fetch-notifications';
-
-type Notification = {
-  id: number;
-  body: string;
-  dismissed: boolean;
-  type: 'info' | 'warning' | 'error';
-  created_at: string;
-  link: string | null;
-};
-
-type PartialNotification = Pick<
-  Notification,
-  'id' | 'body' | 'dismissed' | 'type' | 'created_at' | 'link'
->;
+import { Notification } from '@/lib/types/notification.types';
 
 export function NotificationsPopover(params: {
   realtime: boolean;
-  accountIds: string[];
-  onClick?: (notification: PartialNotification) => void;
+  userId: string;
+  onClick?: (notification: Notification) => void;
 }) {
   const { i18n, t } = useTranslation();
 
   const [open, setOpen] = useState(false);
-  const [notifications, setNotifications] = useState<PartialNotification[]>([]);
+  const [notifications, setNotifications] = useState<Notification[]>([]);
 
   const onNotifications = useCallback(
-    (notifications: PartialNotification[]) => {
-      setNotifications((existing) => {
-        const unique = new Set(existing.map((notification) => notification.id));
+    (newNotifications: Notification[] | Notification) => {
+      const notificationsToAdd = Array.isArray(newNotifications)
+        ? newNotifications
+        : [newNotifications];
 
-        const notificationsFiltered = notifications.filter(
-          (notification) => !unique.has(notification.id)
+      setNotifications((existing) => {
+        // Create a Set of existing IDs for efficient lookup
+        const uniqueExistingIds = new Set(
+          existing.map((notification) => notification.id)
         );
 
-        return [...notificationsFiltered, ...existing];
+        const notificationsFiltered = notificationsToAdd.filter(
+          (notification) => !uniqueExistingIds.has(notification.id)
+        );
+
+        // Prepend new notifications to avoid sorting on every update
+        const updatedNotifications = [...notificationsFiltered, ...existing];
+
+        // Keep only UNREAD notifications in the popover
+        return updatedNotifications.filter((n) => n.status === 'UNREAD');
       });
     },
     []
@@ -61,66 +59,40 @@ export function NotificationsPopover(params: {
 
   useFetchNotifications({
     onNotifications,
-    accountIds: params.accountIds,
+    userId: params.userId,
     realtime: params.realtime,
   });
 
   const timeAgo = (createdAt: string) => {
     const date = new Date(createdAt);
-
-    let time: number;
-
-    const daysAgo = Math.floor(
-      (new Date().getTime() - date.getTime()) / (1000 * 60 * 60 * 24)
-    );
+    const now = new Date();
+    const diffSeconds = Math.floor((now.getTime() - date.getTime()) / 1000);
 
     const formatter = new Intl.RelativeTimeFormat(i18n.language, {
       numeric: 'auto',
     });
 
-    if (daysAgo < 1) {
-      time = Math.floor((new Date().getTime() - date.getTime()) / (1000 * 60));
-
-      if (time < 5) {
-        return t('common:justNow');
-      }
-
-      if (time < 60) {
-        return formatter.format(-time, 'minute');
-      }
-
-      const hours = Math.floor(time / 60);
-
-      return formatter.format(-hours, 'hour');
+    if (diffSeconds < 60) {
+      return t('common:justNow');
     }
-
-    const unit = (() => {
-      const minutesAgo = Math.floor(
-        (new Date().getTime() - date.getTime()) / (1000 * 60)
-      );
-
-      if (minutesAgo <= 60) {
-        return 'minute';
-      }
-
-      if (daysAgo <= 1) {
-        return 'hour';
-      }
-
-      if (daysAgo <= 30) {
-        return 'day';
-      }
-
-      if (daysAgo <= 365) {
-        return 'month';
-      }
-
-      return 'year';
-    })();
-
-    const text = formatter.format(-daysAgo, unit);
-
-    return text.slice(0, 1).toUpperCase() + text.slice(1);
+    const diffMinutes = Math.floor(diffSeconds / 60);
+    if (diffMinutes < 60) {
+      return formatter.format(-diffMinutes, 'minute');
+    }
+    const diffHours = Math.floor(diffMinutes / 60);
+    if (diffHours < 24) {
+      return formatter.format(-diffHours, 'hour');
+    }
+    const diffDays = Math.floor(diffHours / 24);
+    if (diffDays < 30) {
+      return formatter.format(-diffDays, 'day');
+    }
+    const diffMonths = Math.floor(diffDays / 30);
+    if (diffMonths < 12) {
+      return formatter.format(-diffMonths, 'month');
+    }
+    const diffYears = Math.floor(diffMonths / 12);
+    return formatter.format(-diffYears, 'year');
   };
 
   useEffect(() => {
@@ -129,21 +101,29 @@ export function NotificationsPopover(params: {
     };
   }, []);
 
+  // Filter for unread notifications to show in the badge count
+  const unreadNotifications = notifications.filter(
+    (n) => n.status === 'UNREAD'
+  );
+
   return (
     <Popover modal open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button className={'relative h-9 w-9'} variant={'ghost'}>
+        <Button
+          className={'relative h-13 w-13 flex items-center justify-center'}
+          variant={'ghost'}
+        >
           <Bell className={'min-h-4 min-w-4'} />
 
           <span
             className={cn(
               `fade-in animate-in zoom-in absolute right-1 top-1 mt-0 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-red-500 text-[0.65rem] text-white`,
               {
-                hidden: !notifications.length,
+                hidden: !unreadNotifications.length, // Show count for unread
               }
             )}
           >
-            {notifications.length}
+            {unreadNotifications.length}
           </span>
         </Button>
       </PopoverTrigger>
@@ -174,12 +154,13 @@ export function NotificationsPopover(params: {
           {notifications.map((notification) => {
             const maxChars = 100;
 
-            let body = t(notification.body, {
-              defaultValue: notification.body,
+            let displayMessage = t(notification.message, {
+              // Use notification.message
+              defaultValue: notification.message,
             });
 
-            if (body.length > maxChars) {
-              body = body.substring(0, maxChars) + '...';
+            if (displayMessage.length > maxChars) {
+              displayMessage = displayMessage.substring(0, maxChars) + '...';
             }
 
             const Icon = () => {
@@ -195,14 +176,25 @@ export function NotificationsPopover(params: {
 
             return (
               <div
-                key={notification.id.toString()}
+                key={notification.id}
                 className={cn(
-                  'min-h-18 flex flex-col items-start justify-center space-y-0.5 px-3 py-2'
+                  'min-h-18 flex flex-col items-start justify-center space-y-0.5 px-3 py-2',
+                  {
+                    'bg-blue-50 dark:bg-blue-950/20':
+                      notification.status === 'UNREAD', // Highlight unread
+                  }
                 )}
                 onClick={() => {
                   if (params.onClick) {
                     params.onClick(notification);
                   }
+                  // Mark as read when clicked
+                  dismissNotification(notification.id, 'READ'); // Pass new status
+                  setNotifications((prev) =>
+                    prev.map((n) =>
+                      n.id === notification.id ? { ...n, status: 'READ' } : n
+                    )
+                  );
                 }}
               >
                 <div className={'flex w-full items-start justify-between'}>
@@ -214,11 +206,17 @@ export function NotificationsPopover(params: {
                     </div>
 
                     <div className={'flex flex-col space-y-1'}>
+                      <div className={'font-semibold text-sm'}>
+                        {notification.title} {/* Display title here */}
+                      </div>
                       <div className={'text-sm'}>
-                        <If condition={notification.link} fallback={body}>
+                        <If
+                          condition={notification.link}
+                          fallback={displayMessage}
+                        >
                           {(link) => (
                             <a href={link} className={'hover:underline'}>
-                              {body}
+                              {displayMessage}
                             </a>
                           )}
                         </If>
@@ -235,15 +233,13 @@ export function NotificationsPopover(params: {
                       className={'max-h-6 max-w-6'}
                       size={'icon'}
                       variant={'ghost'}
-                      onClick={() => {
-                        setNotifications((existing) => {
-                          return existing.filter(
-                            (existingNotification) =>
-                              existingNotification.id !== notification.id
-                          );
-                        });
-
-                        return dismissNotification(notification.id);
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        // Mark as archived when dismissed via X button
+                        dismissNotification(notification.id, 'ARCHIVED');
+                        setNotifications((prev) =>
+                          prev.filter((n) => n.id !== notification.id)
+                        ); // Remove from UI
                       }}
                     >
                       <XIcon className={'h-3'} />

@@ -9,7 +9,7 @@ export function UserNotifications(props: { userId: string }) {
 
   return (
     <NotificationsPopover
-      accountIds={[props.userId]}
+      userId={props.userId}
       realtime={featuresFlagConfig.realtimeNotifications}
     />
   );

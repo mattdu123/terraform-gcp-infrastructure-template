@@ -1,32 +1,25 @@
 import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNotificationsStream } from './use-notifications-stream';
-
-type Notification = {
-  id: number;
-  body: string;
-  dismissed: boolean;
-  type: 'info' | 'warning' | 'error';
-  created_at: string;
-  link: string | null;
-};
+import { Notification } from '@/lib/types/notification.types';
+import { useApiClient } from './use-api-client';
 
 export function useFetchNotifications({
   onNotifications,
-  accountIds,
+  userId, // Changed from accountIds to a single userId
   realtime,
 }: {
   onNotifications: (notifications: Notification[]) => unknown;
-  accountIds: string[];
+  userId: string; // Changed from a string array to a single string
   realtime: boolean;
 }) {
   const { data: initialNotifications } = useFetchInitialNotifications({
-    accountIds,
+    userId,
   });
 
   useNotificationsStream({
     onNotifications,
-    accountIds,
+    accountIds: [userId], // Retaining accountIds for the stream, as it expects a string array
     enabled: realtime,
   });
 
@@ -37,19 +30,17 @@ export function useFetchNotifications({
   }, [initialNotifications, onNotifications]);
 }
 
-function useFetchInitialNotifications(props: { accountIds: string[] }) {
+function useFetchInitialNotifications(props: { userId: string }) {
+  const apiClient = useApiClient();
   return useQuery<Notification[]>({
-    queryKey: ['notifications', ...props.accountIds],
+    queryKey: ['notifications', props.userId], // Updated query key
     queryFn: async () => {
-      const response = await fetch(
-        `/api/notifications?accountIds=${props.accountIds.join(',')}&dismissed=false&limit=10`
+      // API call now uses 'status' and 'limit' as per your backend
+      const response = await apiClient.get(
+        `/notifications?status=UNREAD&limit=10`
       );
 
-      if (!response.ok) {
-        throw new Error('Failed to fetch notifications');
-      }
-
-      return response.json();
+      return response.data as Notification[];
     },
     refetchOnMount: false,
     refetchOnWindowFocus: false,
