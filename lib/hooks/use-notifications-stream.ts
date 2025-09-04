@@ -108,7 +108,7 @@ export function useNotificationsStream({
     }
 
     const socket: Socket<ServerToClientEvents, ClientToServerEvents> = io(
-      'http://localhost:4000/notifications',
+      `${process.env.NEXT_PUBLIC_API_URL}/notifications`,
       {
         auth: {
           token: token,
